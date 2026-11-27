@@ -32,8 +32,9 @@ for (const file of ['.env.local', '.env']) {
   }
 }
 
-const URL_ = process.env.UPSTASH_REDIS_REST_URL
-const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
+const cleanEnv = (value) => String(value ?? '').trim().replace(/^["']|["']$/g, '')
+const URL_ = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/+$/, '')
+const TOKEN = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN)
 export let enabled = Boolean(URL_ && TOKEN)
 let lastRedisError = null
 
