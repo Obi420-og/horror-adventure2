@@ -5,10 +5,11 @@
     { "path": "./tsconfig.node.json" }
   ]
 }
-{
-"compilerOptions": {
-"module": "ESNext",
-"moduleResolution": "bundler"
-}
-}
 
+
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler"
+  }
+}
