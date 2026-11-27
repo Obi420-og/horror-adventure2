@@ -46,10 +46,20 @@ function liveState(snap) {
   }
 }
 
-const httpServer = createServer((req, res) => {
+const httpServer = createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' })
+    res.end()
+    return
+  }
   if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    res.end(JSON.stringify({ ok: true, redis: store.enabled, rooms: rooms.size }))
+    const redis = await store.health()
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+    })
+    res.end(JSON.stringify({ ok: true, redis: redis.ok, redisConfigured: redis.configured, redisError: redis.error, rooms: rooms.size }))
     return
   }
   res.writeHead(404, { 'Content-Type': 'text/plain' })
@@ -90,9 +100,9 @@ wss.on('connection', async (ws, req) => {
         console.log(`[relay] room ${room} resumed (v${r.version})`)
       } else {
         room = await freshCode()
-        const { hostKey, version } = await store.createRoom(room, owner)
-        hello = { t: 'room', room, hostKey, persistent: store.enabled, version }
-        console.log(`[relay] room ${room} opened${store.enabled ? ' (persistent)' : ''}`)
+        const { hostKey, version, persistent } = await store.createRoom(room, owner)
+        hello = { t: 'room', room, hostKey, persistent, version }
+        console.log(`[relay] room ${room} opened${persistent ? ' (persistent)' : ' (in-memory fallback)'}`)
       }
     } catch (err) {
       console.error('[relay] store error', err.message)

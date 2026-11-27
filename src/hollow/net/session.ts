@@ -12,15 +12,33 @@ import { emit } from '../sim/world'
 import { serializeWorld, type SaveFile } from '../sim/save'
 import { redeemToken } from './entitle'
 
-const normalizeRelayUrl = (value: string) =>
+export const normalizeRelayUrl = (value: string) =>
   value.trim().replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:')
+
+const RELAY_KEY = 'hollow.net.relay'
+
+/** The relay address last entered by this browser. */
+export function rememberedRelay(): string | null {
+  const value = safeGet(RELAY_KEY)
+  return value ? normalizeRelayUrl(value) : null
+}
+
+export function rememberRelay(value: string) {
+  const normalized = normalizeRelayUrl(value)
+  if (normalized) safeSet(RELAY_KEY, normalized)
+}
 
 export const DEFAULT_RELAY = (() => {
   const configured = import.meta.env.VITE_RELAY_URL?.trim()
   if (configured) return normalizeRelayUrl(configured)
-  if (typeof location === 'undefined') return 'ws://localhost:8787'
-  const host = location.hostname || 'localhost'
-  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${host}:8787`
+  const remembered = rememberedRelay()
+  if (remembered) return remembered
+  if (typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname)) {
+    return 'ws://localhost:8787'
+  }
+  // In production there is no sensible default. The Co-op screen asks for the
+  // Render relay URL instead of silently trying wss://site:8787.
+  return ''
 })()
 
 type Msg =

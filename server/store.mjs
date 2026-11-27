@@ -34,7 +34,13 @@ for (const file of ['.env.local', '.env']) {
 
 const URL_ = process.env.UPSTASH_REDIS_REST_URL
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
-export const enabled = Boolean(URL_ && TOKEN)
+export let enabled = Boolean(URL_ && TOKEN)
+
+function disableRedis(err) {
+  if (!enabled) return
+  enabled = false
+  console.error(`[relay/store] Redis disabled: ${err.message}`)
+}
 
 const DAY = 24 * 60 * 60
 const ROOM_TTL = 7 * DAY
@@ -46,27 +52,53 @@ const k = (room, part) => `game:${room}:${part}`
 /** Run one Redis command through the REST API. */
 async function cmd(...args) {
   if (!enabled) return null
-  const res = await fetch(URL_, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args),
-  })
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok || body.error) throw new Error(`redis ${args[0]}: ${body.error ?? res.status}`)
-  return body.result
+  try {
+    const res = await fetch(URL_, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok || body.error) throw new Error(`redis ${args[0]}: ${body.error ?? res.status}`)
+    return body.result
+  } catch (err) {
+    disableRedis(err)
+    throw err
+  }
 }
 
 /** Several commands in one round trip (not atomic; use the Lua script for that). */
 async function pipeline(cmds) {
   if (!enabled || !cmds.length) return []
-  const res = await fetch(`${URL_}/pipeline`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmds),
-  })
-  const body = await res.json().catch(() => [])
-  if (!res.ok) throw new Error(`redis pipeline: ${res.status}`)
-  return body.map((r) => r.result)
+  try {
+    const res = await fetch(`${URL_}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cmds),
+    })
+    const body = await res.json().catch(() => [])
+    if (!res.ok) throw new Error(`redis pipeline: ${res.status}`)
+    return body.map((r) => r.result)
+  } catch (err) {
+    disableRedis(err)
+    throw err
+  }
+}
+
+/** A real round-trip to Redis, not just a check that the env vars exist. */
+export async function health() {
+  if (!URL_ || !TOKEN) return { configured: false, ok: false, error: 'UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set' }
+  if (!enabled) return { configured: true, ok: false, error: 'Redis was disabled after an earlier command failed' }
+  try {
+    const pong = await cmd('PING')
+    if (pong !== 'PONG') return { configured: true, ok: false, error: `unexpected PING reply: ${pong}` }
+    // A read-only or mis-scoped token can PING but fail every room write.
+    await cmd('SET', 'hollow:health', 'ok', 'EX', 60)
+    await cmd('DEL', 'hollow:health')
+    return { configured: true, ok: true, error: null }
+  } catch (err) {
+    return { configured: true, ok: false, error: err.message }
+  }
 }
 
 // KEYS[1]=ver KEYS[2]=world  ARGV[1]=expected version ARGV[2]=json ARGV[3]=ttl
@@ -91,14 +123,21 @@ return 0`
 /** Register a brand-new room. Returns the secret key the host needs to resume it later. */
 export async function createRoom(room, owner) {
   const hostKey = randomBytes(12).toString('hex')
-  if (!enabled) return { hostKey, version: 0 }
-  await pipeline([
-    ['HSET', k(room, 'meta'), 'hostKey', hostKey, 'createdAt', String(Date.now())],
-    ['EXPIRE', k(room, 'meta'), String(ROOM_TTL)],
-    ['SET', k(room, 'ver'), '0', 'EX', String(ROOM_TTL)],
-    ['SET', k(room, 'host'), owner, 'PX', String(LEASE_MS)],
-  ])
-  return { hostKey, version: 0 }
+  if (!enabled) return { hostKey, version: 0, persistent: false }
+  try {
+    await pipeline([
+      ['HSET', k(room, 'meta'), 'hostKey', hostKey, 'createdAt', String(Date.now())],
+      ['EXPIRE', k(room, 'meta'), String(ROOM_TTL)],
+      ['SET', k(room, 'ver'), '0', 'EX', String(ROOM_TTL)],
+      ['SET', k(room, 'host'), owner, 'PX', String(LEASE_MS)],
+    ])
+    return { hostKey, version: 0, persistent: true }
+  } catch (err) {
+    // A bad/misconfigured Redis must not stop people playing. The room still
+    // runs in memory; it just won't survive the host closing the tab.
+    console.error(`[relay/store] room ${room} opened without Redis: ${err.message}`)
+    return { hostKey, version: 0, persistent: false }
+  }
 }
 
 /** Resume a saved room: checks the host key and takes the lease. Returns the saved world or an error. */

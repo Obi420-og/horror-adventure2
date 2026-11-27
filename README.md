@@ -228,7 +228,7 @@ Online co-op needs a long-lived WebSocket process. Vercel runs the game and the 
 4. Wait for the service to deploy. Its health endpoint is `https://YOUR-RELAY.onrender.com/health`; it should return `{ "ok": true, "redis": true, ... }`.
 5. In Vercel, add `VITE_RELAY_URL=wss://YOUR-RELAY.onrender.com` and redeploy the game. Alternatively, paste the `wss://` address into **Co-op → Online → Relay** each time.
 
-Render's free Web Service sleeps after inactivity, so the first connection after a quiet period can take 30–60 seconds. Upgrade the instance if that delay matters. The relay still works without Redis, but rooms will not survive the host disconnecting; the Co-op screen will show **Relay only** instead of **Redis**.
+Render's free Web Service sleeps after inactivity, so the first connection after a quiet period can take 30–60 seconds. Upgrade the instance if that delay matters. The relay still works without Redis, and it now falls back to an in-memory room if a configured Redis starts failing, so a broken Redis cannot block the room code. In that case rooms will not survive the host disconnecting; the Co-op screen will show **Relay only** instead of **Redis**, and `/health` includes `redisError` so you can see why.
 
 ### Notes
 

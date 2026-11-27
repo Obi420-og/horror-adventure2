@@ -11,4 +11,5 @@ python/__pycache__
 .env
 .env.*
 !.env.example
+!.env.production
 .env
