@@ -5,7 +5,7 @@
 // Card payments arrive as checkout.session.completed (payment_status "paid");
 // delayed methods arrive later as checkout.session.async_payment_succeeded.
 
-import { TIERS, configured, env, fail, hmacHex, json, redis, safeEqual, type Tier } from './_lib'
+import { TIERS, configured, env, fail, hmacHex, json, redis, safeEqual, type Tier } from './_lib.js'
 
 interface Session {
   id: string

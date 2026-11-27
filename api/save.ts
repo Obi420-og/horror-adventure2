@@ -8,7 +8,7 @@
 //       rooms are saved by the co-op relay under game:{room}:world instead.
 // A stale `ver` gets 409 with the current version, so two tabs can't clobber each other.
 
-import { body, casWrite, configured, fail, json, rateOk, redis, userFrom } from './_lib'
+import { body, casWrite, configured, fail, json, rateOk, redis, userFrom } from './_lib.js'
 
 const TTL = 60 * 60 * 24 * 180
 

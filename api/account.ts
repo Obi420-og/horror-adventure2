@@ -3,7 +3,7 @@
 //   `pass` is a short-lived signed proof of entitlements that a co-op host can
 //   check with /api/verify, so a client can't claim supporter perks it lacks.
 
-import { configured, entitlements, fail, json, newAccount, rateOk, redis, sign, userFrom } from './_lib'
+import { configured, entitlements, fail, json, newAccount, rateOk, redis, sign, userFrom } from './_lib.js'
 
 export default {
   async fetch(req: Request): Promise<Response> {

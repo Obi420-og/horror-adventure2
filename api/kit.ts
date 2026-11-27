@@ -4,7 +4,7 @@
 // the host redeems the grant through /api/verify before adding any items, so
 // reconnecting, refreshing or replaying a request cannot duplicate the kit.
 
-import { body, configured, entitlements, fail, json, rateOk, redis, sign, topTier, userFrom } from './_lib'
+import { body, configured, entitlements, fail, json, rateOk, redis, sign, topTier, userFrom } from './_lib.js'
 
 export default {
   async fetch(req: Request): Promise<Response> {

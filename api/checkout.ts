@@ -4,7 +4,7 @@
 // someone who already owns the $5 pack. Nothing is granted until Stripe's
 // signed webhook confirms payment (see stripe-webhook.ts).
 
-import { TIERS, configured, entitlements, env, fail, json, body, rateOk, userFrom, type Tier } from './_lib'
+import { TIERS, configured, entitlements, env, fail, json, body, rateOk, userFrom, type Tier } from './_lib.js'
 
 export default {
   async fetch(req: Request): Promise<Response> {

@@ -3,7 +3,7 @@
 //   pass  — entitlement proof from /api/account (reusable until it expires)
 //   kit   — single-use kit grant from /api/kit (consumed here, atomically)
 
-import { body, configured, fail, json, redis, verify } from './_lib'
+import { body, configured, fail, json, redis, verify } from './_lib.js'
 
 export default {
   async fetch(req: Request): Promise<Response> {
