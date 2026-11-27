@@ -35,8 +35,10 @@ for (const file of ['.env.local', '.env']) {
 const URL_ = process.env.UPSTASH_REDIS_REST_URL
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
 export let enabled = Boolean(URL_ && TOKEN)
+let lastRedisError = null
 
 function disableRedis(err) {
+  lastRedisError = err.message
   if (!enabled) return
   enabled = false
   console.error(`[relay/store] Redis disabled: ${err.message}`)
@@ -88,7 +90,7 @@ async function pipeline(cmds) {
 /** A real round-trip to Redis, not just a check that the env vars exist. */
 export async function health() {
   if (!URL_ || !TOKEN) return { configured: false, ok: false, error: 'UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set' }
-  if (!enabled) return { configured: true, ok: false, error: 'Redis was disabled after an earlier command failed' }
+  if (!enabled) return { configured: true, ok: false, error: lastRedisError ?? 'Redis was disabled after an earlier command failed' }
   try {
     const pong = await cmd('PING')
     if (pong !== 'PONG') return { configured: true, ok: false, error: `unexpected PING reply: ${pong}` }
