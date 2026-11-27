@@ -1,0 +1,32 @@
+{
+  "name": "ashfall-county",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An anthology of three lore-driven folk-horror choice games with timed chases, hidden scares, and branching endings.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "assets:art": "python3 scripts/generate_art.py",
+    "assets:audio": "python3 scripts/generate_audio.py",
+    "assets": "npm run assets:art && npm run assets:audio",
+    "relay": "node server/relay.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
