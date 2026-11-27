@@ -11,7 +11,8 @@
     "assets:art": "python3 scripts/generate_art.py",
     "assets:audio": "python3 scripts/generate_audio.py",
     "assets": "npm run assets:art && npm run assets:audio",
-    "relay": "node server/relay.mjs"
+    "relay": "node server/relay.mjs",
+    "start": "node server/relay.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

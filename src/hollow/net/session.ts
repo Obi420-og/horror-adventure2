@@ -12,7 +12,12 @@ import { emit } from '../sim/world'
 import { serializeWorld, type SaveFile } from '../sim/save'
 import { redeemToken } from './entitle'
 
+const normalizeRelayUrl = (value: string) =>
+  value.trim().replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:')
+
 export const DEFAULT_RELAY = (() => {
+  const configured = import.meta.env.VITE_RELAY_URL?.trim()
+  if (configured) return normalizeRelayUrl(configured)
   if (typeof location === 'undefined') return 'ws://localhost:8787'
   const host = location.hostname || 'localhost'
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${host}:8787`

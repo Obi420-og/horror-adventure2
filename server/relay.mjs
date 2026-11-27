@@ -11,6 +11,7 @@
 // Players then enter ws://<this machine>:8787 in the game's Co-op screen.
 // Vercel cannot hold WebSocket sessions, so run this anywhere Node runs.
 
+import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import * as store from './store.mjs'
 
@@ -45,7 +46,17 @@ function liveState(snap) {
   }
 }
 
-const wss = new WebSocketServer({ port: PORT, maxPayload: 8 * 1024 * 1024 })
+const httpServer = createServer((req, res) => {
+  if (req.url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify({ ok: true, redis: store.enabled, rooms: rooms.size }))
+    return
+  }
+  res.writeHead(404, { 'Content-Type': 'text/plain' })
+  res.end('Not found')
+})
+
+const wss = new WebSocketServer({ server: httpServer, maxPayload: 8 * 1024 * 1024 })
 
 wss.on('connection', async (ws, req) => {
   const url = new URL(req.url ?? '/', 'http://relay')
@@ -205,4 +216,6 @@ setInterval(() => {
   }
 }, 15000)
 
-console.log(`[relay] The Hollow co-op relay listening on ws://0.0.0.0:${PORT}${store.enabled ? ' · rooms persisted to Upstash Redis' : ' · no Upstash Redis configured (rooms are not saved)'}`)
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`[relay] The Hollow co-op relay listening on ws://0.0.0.0:${PORT}${store.enabled ? ' · rooms persisted to Upstash Redis' : ' · no Upstash Redis configured (rooms are not saved)'}`)
+})

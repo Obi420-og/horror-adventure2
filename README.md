@@ -105,7 +105,7 @@ Plates for the bestiary, the Ghost Girl and the guide were generated with FLUX (
 ### Co-op (1–4 players)
 
 - **Same screen:** Player 1 uses keyboard and mouse. Players 2–4 each plug in a gamepad and press **A** in *Co-op → Same screen*. The camera frames everyone.
-- **Online:** run the relay (`npm run relay`, port 8787) on a machine everyone can reach. The host opens *Co-op → Online → Host*, shares the four-letter code, and friends join with it. The host's browser runs the authoritative world and keeps simulating in a background tab. Clients send inputs and actions at 30 Hz and receive snapshots at 20 Hz. Vercel can't host the relay because it holds WebSocket sessions.
+- **Online:** deploy the small relay with the included Render blueprint (see below), or run `npm run relay` on any machine everyone can reach. The host opens *Co-op → Online → Host*, shares the four-letter code, and friends join with it. The host's browser runs the authoritative world and keeps simulating in a background tab. Clients send inputs and actions at 30 Hz and receive snapshots at 20 Hz. Vercel serves the game and API, but the relay is a separate long-lived WebSocket process.
 - **Persistence:** copy `.env.example` to `.env` and set `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. The relay (`server/store.mjs`) then saves each room under namespaced keys:
 
   | Key | Contents | TTL |
@@ -201,7 +201,7 @@ The repository includes [`vercel.json`](./vercel.json), so the defaults are conf
    - **Build command:** `npm run build`
    - **Output directory:** `dist`
    - **Node.js:** 20 or newer
-4. Deploy. No environment variables are required.
+4. Deploy. No environment variables are required for the single-player stories. Cloud saves, supporter packs, and online co-op need the Upstash and relay values described below.
 
 ### Option B — Vercel CLI
 
@@ -215,6 +215,20 @@ For production:
 ```bash
 vercel --prod
 ```
+
+## Deploy the co-op relay (Render)
+
+Online co-op needs a long-lived WebSocket process. Vercel runs the game and the `/api` functions; this relay is a separate long-lived WebSocket process. The repository includes [`render.yaml`](./render.yaml), so Render can create the relay for you.
+
+1. Create a free Redis database at [Upstash](https://console.upstash.com/redis) and copy its **REST URL** and **REST token**.
+2. In [Render](https://render.com), choose **New → Blueprint**, connect this repository, and apply the `ashfall-relay` service.
+3. When Render asks for environment variables, set:
+   - `UPSTASH_REDIS_REST_URL`
+   - `UPSTASH_REDIS_REST_TOKEN`
+4. Wait for the service to deploy. Its health endpoint is `https://YOUR-RELAY.onrender.com/health`; it should return `{ "ok": true, "redis": true, ... }`.
+5. In Vercel, add `VITE_RELAY_URL=wss://YOUR-RELAY.onrender.com` and redeploy the game. Alternatively, paste the `wss://` address into **Co-op → Online → Relay** each time.
+
+Render's free Web Service sleeps after inactivity, so the first connection after a quiet period can take 30–60 seconds. Upgrade the instance if that delay matters. The relay still works without Redis, but rooms will not survive the host disconnecting; the Co-op screen will show **Relay only** instead of **Redis**.
 
 ### Notes
 
