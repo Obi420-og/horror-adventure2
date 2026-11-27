@@ -4,6 +4,7 @@ import type { Appearance } from '../content/appearance'
 import { connectedPads } from '../engine/padinput'
 import { DEFAULT_RELAY, lastHostedRoom, savedHostKey } from '../net/session'
 import { SpritePreview } from './CharacterCreator'
+import { copyRoomCode } from './RoomCode'
 
 export interface LocalSeat {
   pad: number
@@ -25,6 +26,15 @@ export function CoopLobby({ me, hasSave, onLocal, onHost, onJoin, onBack }: {
   const [url, setUrl] = useState(DEFAULT_RELAY)
   const [code, setCode] = useState('')
   const [mine, setMine] = useState(() => lastHostedRoom() ?? '')
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const last = lastHostedRoom()
+
+  const copyLast = async () => {
+    if (!last) return
+    const ok = await copyRoomCode(last)
+    setCopyState(ok ? 'copied' : 'failed')
+    window.setTimeout(() => setCopyState('idle'), 1800)
+  }
 
   // Poll gamepads: press A (or Start) to take a seat.
   useEffect(() => {
@@ -98,8 +108,19 @@ export function CoopLobby({ me, hasSave, onLocal, onHost, onJoin, onBack }: {
       )}
       {tab === 'online' && (
         <div className="h-online">
-          <p className="h-help">Online co-op runs through a small relay server. Someone runs <code>npm run relay</code> on a machine everyone can reach (your PC on the same network, or a cheap host); then the host opens a campaign and shares the four-letter code. The host’s browser runs the world, so the host should stay connected.</p>
+          <p className="h-help">Online co-op runs through a small relay server. Someone runs <code>npm run relay</code> on a machine everyone can reach (your PC on the same network, or a cheap host); then the host opens a campaign and shares the four-letter code. The host’s browser runs the world. With <strong>Upstash Redis</strong> configured on the relay, the room code and world are saved so the campaign can be resumed after a disconnect.</p>
           <label className="h-cc-row wide"><span className="h-cc-label">Relay</span><input className="h-input" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} /></label>
+          {last && savedHostKey(last) && (
+            <section className="h-online-box h-room-last">
+              <h4>Your last room</h4>
+              <div className="h-room-last-code">{last}</div>
+              <p className="h-help">This is the code you last hosted. Friends join with this code; you can resume hosting it from here.</p>
+              <div className="h-row">
+                <button className="h-btn" onClick={copyLast}>{copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : 'Copy code'}</button>
+                <button className="h-btn ghost" onClick={() => onHost(url, false, last)}>Resume as host</button>
+              </div>
+            </section>
+          )}
           <section className="h-online-box">
             <h4>Host</h4>
             <p className="h-help">Open your campaign to up to three friends.</p>
@@ -110,7 +131,7 @@ export function CoopLobby({ me, hasSave, onLocal, onHost, onJoin, onBack }: {
           </section>
           <section className="h-online-box">
             <h4>Resume an online campaign</h4>
-            <p className="h-help">If the relay saves rooms (Upstash Redis), your campaign lives on after you close the tab. Re-open it with its code; friends rejoin with the same code.</p>
+            <p className="h-help">If the relay is backed by Upstash Redis, your campaign lives on after you close the tab. Re-open it with its code; friends rejoin with the same code.</p>
             <div className="h-row">
               <input className="h-input code" value={mine} maxLength={4} placeholder="CODE" onChange={(e) => setMine(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
               <button className="h-btn ghost" disabled={mine.length !== 4 || !savedHostKey(mine)} title={mine.length === 4 && !savedHostKey(mine) ? 'This browser did not host that campaign.' : ''} onClick={() => onHost(url, false, mine)}>Resume as host</button>

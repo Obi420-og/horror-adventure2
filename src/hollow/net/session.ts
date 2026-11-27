@@ -213,6 +213,7 @@ export class NetHost {
 export class NetClient {
   private ws: WebSocket
   pid = ''
+  readonly room: string
   private sendT = 0
   private acc: PlayerCommand | null = null
   constructor(
@@ -224,14 +225,15 @@ export class NetClient {
     private onSnap: (snap: Snapshot) => void,
     private onStatus: (text: string) => void,
   ) {
-    const resume = safeGet(`hollow.net.pid.${room}`) ?? ''
-    this.ws = new WebSocket(`${url}?role=join&room=${encodeURIComponent(room.toUpperCase())}`)
+    this.room = room.toUpperCase()
+    const resume = safeGet(`hollow.net.pid.${this.room}`) ?? ''
+    this.ws = new WebSocket(`${url}?role=join&room=${encodeURIComponent(this.room)}`)
     this.ws.onopen = () => this.ws.send(JSON.stringify({ t: 'hello', name, appearance, resume }))
     this.ws.onmessage = (m) => {
       const msg = JSON.parse(String(m.data)) as Msg & { reason?: string }
       if (msg.t === 'welcome') {
         this.pid = msg.pid
-        safeSet(`hollow.net.pid.${room}`, msg.pid)
+        safeSet(`hollow.net.pid.${this.room}`, msg.pid)
         this.onWelcome(msg.seed, msg.difficulty, msg.pid, msg.snap)
       } else if (msg.t === 'snap') this.onSnap(msg.snap)
       else if (msg.t === 'error') this.onStatus(msg.message)

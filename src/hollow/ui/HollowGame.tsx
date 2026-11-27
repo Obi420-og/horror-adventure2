@@ -34,6 +34,7 @@ import { redeemToken } from '../net/entitle'
 import { BESTIARY } from '../content/guide'
 import { playScream, playVocal, speakLine } from '../render/voices'
 import { BasePanel, BoardPanel, DeedPanel, EndingPanel, NpcPanel, RulesPanel, ShopPanel, StatsPanel } from './panels2'
+import { RoomCodeBadge, RoomCodeNotice } from './RoomCode'
 
 interface Toast {
   id: number
@@ -95,6 +96,8 @@ export function HollowGame({ world, settings, onExit, onSettings, mainId = 'p1',
   const [achieve, setAchieve] = useState<{ key: number; name: string } | null>(null)
   const [showHelp, setShowHelp] = useState(false)
   const [objOpen, setObjOpen] = useState(true)
+  const [roomNotice, setRoomNotice] = useState(false)
+  const roomSeen = useRef('')
   const [intro, setIntro] = useState<{ key: number; id: string } | null>(null)
   const [hudShake, setHudShake] = useState(0)
   const gfxRef = useRef<Renderer | null>(null)
@@ -112,6 +115,18 @@ export function HollowGame({ world, settings, onExit, onSettings, mainId = 'p1',
   const w = worldRef.current
   const p = w.players.find((o) => o.id === mainId) ?? w.players[0]
   const panelWho = panel?.kind === 'inventory' && panel.who ? w.players.find((o) => o.id === panel.who) ?? p : p
+
+  const roomMode = net.mode === 'local' ? null : net.mode
+  const roomCode = roomMode === 'host' ? net.host?.room ?? '' : roomMode === 'client' ? net.client?.room ?? '' : ''
+  const roomPersistent = roomMode === 'host' ? Boolean(net.host?.persistent) : null
+
+  useEffect(() => {
+    if (!roomCode || roomSeen.current === roomCode) return
+    roomSeen.current = roomCode
+    setRoomNotice(true)
+    const timer = window.setTimeout(() => setRoomNotice(false), 12_000)
+    return () => window.clearTimeout(timer)
+  }, [roomCode])
 
   const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
     const id = toastId.current++
@@ -656,8 +671,17 @@ export function HollowGame({ world, settings, onExit, onSettings, mainId = 'p1',
           {saveStatus.state === 'saving' ? '◌ Saving' : saveStatus.state === 'saved' ? '● Saved' : saveStatus.state === 'local' ? '● Saved locally' : '× Save failed'}
         </div>
       )}
-      {net.mode !== 'local' && (
-        <div className="hx-net">{net.mode === 'host' ? `Hosting · code ${net.host?.room || '…'} · ${w.players.length}/4` : `Online · ${w.players.length}/4`}</div>
+      {roomCode && roomMode && (
+        <RoomCodeBadge code={roomCode} mode={roomMode} players={w.players.length} persistent={roomPersistent} />
+      )}
+      {roomNotice && roomCode && roomMode && (
+        <RoomCodeNotice
+          code={roomCode}
+          mode={roomMode}
+          players={w.players.length}
+          persistent={roomPersistent}
+          onClose={() => setRoomNotice(false)}
+        />
       )}
 
       {banner && (
